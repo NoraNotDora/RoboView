@@ -115,6 +115,37 @@ def make_gif(frames, site, fps, output):
                         "-r", str(fps), "-loop", "0", str(output)], check=True)
 
 
+def video_step_index(movie, cells, steps):
+    """Index a constant-rate PyRUA recording with one video frame per control step."""
+    from fractions import Fraction
+
+    ends = []
+    total = 0
+    for cell in cells:
+        count = cell.get("steps")
+        if not isinstance(count, int) or count < 0:
+            return None
+        total += count
+        ends.append(total)
+    if not total or total != steps:
+        return None
+    probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                            "-show_entries", "stream=nb_frames,r_frame_rate,avg_frame_rate",
+                            "-of", "json", str(movie)], capture_output=True, text=True)
+    if probe.returncode:
+        return None
+    for stream in json.loads(probe.stdout).get("streams", []):
+        if stream.get("nb_frames") != str(total):
+            continue
+        try:
+            rate = Fraction(stream["avg_frame_rate"])
+            if rate > 0 and rate == Fraction(stream["r_frame_rate"]):
+                return dict(steps=total, fps=float(rate), ends=ends)
+        except (KeyError, ValueError, ZeroDivisionError):
+            continue
+    return None
+
+
 def build(root, site, gifs, fps):
     cache = {}
     media = site / "media"
@@ -161,19 +192,28 @@ def build(root, site, gifs, fps):
     if not (frames or cells or clips or pictures):
         raise ValueError(f"No supported trajectory artifacts in {root}")
     ordered = [dict(id=n, cameras=frames[n]) for n in sorted(frames)]
+    gif_cameras = {}
+    video_sync = {}
+    movie = sim / "episode.mp4"
+    if kind == "PyRUA" and movie.is_file() and shutil.which("ffprobe"):
+        sync = video_step_index(movie, cells, result.get("env_steps"))
+        if sync:
+            video_sync[clips[movie.name]] = sync
     if gifs:
         for i, camera in enumerate(sorted({c for row in frames.values() for c in row})):
             seq = [f["cameras"][camera] for f in ordered if camera in f["cameras"]]
             dest = media / f"camera-{i}.gif"
             make_gif(seq, site, fps, dest)
-            clips[camera + " · GIF"] = dest.relative_to(site).as_posix()
+            url = dest.relative_to(site).as_posix()
+            gif_cameras[url] = camera
+            clips[camera + " · GIF"] = url
     data = dict(task=result.get("task", root.name), kind=kind, seed=result.get("seed"),
                 instruction=result.get("task_language") or result.get("instruction"),
                 status=result.get("status") or result.get("verdict"),
                 success=result.get("official_environment_success", result.get("success")),
                 steps=result.get("env_steps", result.get("step")),
                 limit=result.get("max_episode_steps", result.get("step_limit")),
-                frames=ordered, clips=clips, pictures=pictures, cells=cells, fps=fps)
+                frames=ordered, clips=clips, gifCameras=gif_cameras, videoSync=video_sync, pictures=pictures, cells=cells, fps=fps)
     for p in WEB.iterdir():
         shutil.copyfile(p, site / p.name)
     (site / "episode.js").write_text("window.episode = " + json.dumps(data, ensure_ascii=True) + ";\n")

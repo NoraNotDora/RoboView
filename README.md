@@ -27,3 +27,5 @@ On desktop, select a cell in the left trajectory list to read its code alongside
 The timeline shows recorded snapshots at the selected frames per second. Simulation control steps can occur between snapshots. The GIF menu plays a looping image for a single camera. Use the camera timeline for pause, scrubbing and synchronized views. Select a cell to jump to its recorded frame. Links ending in `#cell=19` open a specific cell.
 
 The builder writes a new static directory. Review contents include the selected episode’s code, outputs, images and available reasoning. Example paths in this repository are placeholders.
+
+Playback, frame stepping and scrubbing follow the matching cell in the trajectory list. Generated camera GIF previews use the source snapshots for frame-accurate highlighting. PyRUA episode videos can follow control steps when ffprobe confirms one video frame per recorded step. Media without a timeline mapping show a notice.

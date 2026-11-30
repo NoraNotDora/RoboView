@@ -36,15 +36,24 @@ let selected = -1;
 const cellButtons = [];
 const clips = Object.entries(data.clips).sort(([a,x],[b,y]) => Number(y.endsWith(".gif")) - Number(x.endsWith(".gif")) || a.localeCompare(b));
 let timer;
-function draw(i) {
+// PyRUA cells report their last snapshot. A cell can issue several motions.
+const frameOwners = frames.map(f => data.cells.findIndex(c =>
+  data.kind === "PyRUA" ? Number.isInteger(c.frame) && c.frame >= f.id : c.frame === f.id
+));
+function followFrame(i) {
+  const owner = frameOwners[i];
+  if (owner >= 0 && owner !== selected) highlightCell(owner);
+}
+function draw(i, follow = true) {
+  if (follow) followFrame(i);
   index = i;
   const frame = frames[i];
   el("seek").value = i;
   el("frameLabel").textContent = (data.kind === "HexaShell" ? "Cell " : "快照 ") + frame.id;
   el("cameras").replaceChildren(...Object.entries(frame.cameras).map(([name, src]) => picture(name, src)));
-  const same = data.cells[selected]?.frame === frame.id;
+  const same = selected >= 0 && (data.cells[selected].frame === frame.id || frameOwners[i] === selected);
   el("frameTitle").textContent = same ? "Cell " + data.cells[selected].n + " · 相机快照" : "相机快照";
-  el("cellLooks").hidden = !same || !data.cells[selected]?.pictures?.length;
+  el("cellLooks").hidden = data.cells[selected]?.frame !== frame.id || !data.cells[selected]?.pictures?.length;
   el("prev").disabled = i === 0;
   el("next").disabled = i === frames.length - 1;
 }
@@ -71,15 +80,67 @@ if (frames.length) {
     el("fps").value = Math.max(1, Math.min(25, Number(el("fps").value) || data.fps));
     if (timer) play();
   };
-  draw(0);
 }
 function showClip() {
   const [name, url] = clips[Number(el("clip").value)];
   const gif = url.endsWith(".gif");
+  pause();
   const media = node(gif ? "img" : "video");
+  const camera = data.gifCameras?.[url];
+  const sequence = camera ? frames.map((f, i) => ({src: f.cameras[camera], i})).filter(f => f.src) : [];
+  const sync = data.videoSync?.[url];
+  const message = el("clipPosition");
+  message.textContent = data.cells.length ? "此媒体缺少轨迹时间映射" : "";
+  el("clipPause").hidden = !sequence.length;
+  if (sequence.length) {
+    let position = 0;
+    function paint() {
+      const frame = sequence[position];
+      media.src = frame.src;
+      followFrame(frame.i);
+      message.textContent = "快照 " + frames[frame.i].id;
+    }
+    function resume() {
+      timer = setInterval(() => {
+        position = (position + 1) % sequence.length;
+        paint();
+      }, 1000 / data.fps);
+      el("clipPause").textContent = "暂停";
+    }
+    el("clipPause").onclick = () => {
+      if (timer) { pause(); el("clipPause").textContent = "播放"; }
+      else resume();
+    };
+    paint();
+    resume();
+  } else {
+    media.src = url;
+  }
   if (gif) media.alt = name;
-  else { media.controls = true; media.preload = "metadata"; }
-  media.src = url;
+  else {
+    media.controls = true;
+    media.preload = "metadata";
+    if (sync) {
+      function followVideo(seconds) {
+        if (!media.isConnected) return;
+        const step = Math.min(sync.steps, 1 + Math.floor(seconds * sync.fps));
+        const interval = sync.ends.findIndex(end => end >= step);
+        if (interval >= 0 && interval !== selected) highlightCell(interval);
+        message.textContent = "控制步 " + step + " / " + sync.steps;
+      }
+      for (const event of ["loadedmetadata", "timeupdate", "seeked", "ended"]) {
+        media.addEventListener(event, () => followVideo(media.currentTime));
+      }
+      if (media.requestVideoFrameCallback) {
+        function presented(now, info) {
+          if (!media.isConnected) return;
+          followVideo(info.mediaTime);
+          media.requestVideoFrameCallback(presented);
+        }
+        media.requestVideoFrameCallback(presented);
+      }
+    }
+  }
   el("screen").replaceChildren(media);
   el("download").href = url;
   el("download").download = name.includes(" · GIF") ? name.replace(" · GIF", ".gif") : name;
@@ -110,9 +171,12 @@ function mode(name) {
   else el("screen").replaceChildren();
 }
 for (const name of ["frames", "clips", "pictures"]) {
-  el(name + "Mode").onclick = () => mode(name);
+  el(name + "Mode").onclick = () => {
+    if (name === "frames" && selected >= 0 && el("timeline").hidden) selectCell(selected);
+    else mode(name);
+  };
 }
-function selectCell(i) {
+function highlightCell(i) {
   selected = i;
   const cell = data.cells[i];
   el("selectedCell").textContent = "Cell " + cell.n + " · " + cell.role;
@@ -131,12 +195,16 @@ function selectCell(i) {
   field("输出", cell.output, false);
   field("原语调用", cell.calls, false);
   field("状态", cell.state, false);
-  mode("frames");
   el("lookTitle").textContent = "Cell " + cell.n + " · Agent 观察图";
   el("lookImages").replaceChildren(...(cell.pictures || []).map((url, j) => picture("观察 " + (j + 1), url)));
   el("cellLooks").hidden = !cell.pictures?.length;
+}
+function selectCell(i) {
+  highlightCell(i);
+  mode("frames");
+  const cell = data.cells[i];
   const frameIndex = frames.findIndex(f => f.id === cell.frame);
-  if (frameIndex >= 0) draw(frameIndex);
+  if (frameIndex >= 0) draw(frameIndex, false);
   else {
     index = -1;
     el("seek").value = 0;
@@ -175,4 +243,7 @@ function fromHash() {
 window.addEventListener("hashchange", fromHash);
 Object.entries(data.pictures).forEach(([name, url]) => el("pictures").append(picture(name, url)));
 if (data.cells.length) fromHash();
-else mode(frames.length ? "frames" : clips.length ? "clips" : "pictures");
+else {
+  if (frames.length) draw(0);
+  mode(frames.length ? "frames" : clips.length ? "clips" : "pictures");
+}
