@@ -22,6 +22,8 @@ Open `new-review/index.html` directly or serve that directory with `python3 -m h
 | HexaShell | `cells.jsonl`, `frames/cellNNN_<camera>.jpg`, optional `events.jsonl` and `pictures/` | Cell-indexed camera views, control-step intervals, code, output, calls, recorded reasoning and look pictures |
 | Media folder | GIF, MP4 or WebM files in the directory | Inline playback and download |
 
+On desktop, select a cell in the left trajectory list to read its code alongside the corresponding cameras and available look images on the right. Switch the right pane to the full-episode GIF or video player for continuous playback. On narrow screens the viewer stacks the panes.
+
 The timeline shows recorded snapshots at the selected frames per second. Simulation control steps can occur between snapshots. The GIF menu plays a looping image for a single camera. Use the camera timeline for pause, scrubbing and synchronized views. Select a cell to jump to its recorded frame. Links ending in `#cell=19` open a specific cell.
 
 The builder writes a new static directory. Review contents include the selected episode’s code, outputs, images and available reasoning. Example paths in this repository are placeholders.

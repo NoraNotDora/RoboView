@@ -3,11 +3,17 @@
 <title>RoboView</title><link rel="stylesheet" href="style.css">
 <header><strong>RoboView</strong><span id="meta"></span></header>
 <main><h1 id="title"></h1><p id="instruction"></p>
-<section id="timeline"><div class="bar"><h2>相机回放</h2><output id="frameLabel"></output></div>
+<div id="workspace">
+<section id="cellPanel"><div class="bar"><h2>执行轨迹</h2><span id="cellCount"></span></div>
+<nav id="cellList" aria-label="轨迹 cell"></nav>
+<div class="bar current"><h3 id="selectedCell"></h3><button id="prevCell" aria-label="上一条 cell">上一条</button><button id="nextCell" aria-label="下一条 cell">下一条</button></div>
+<div id="detail"></div></section>
+<aside id="visuals" aria-label="轨迹画面"><div class="modes"><button id="framesMode">对应帧</button><button id="clipsMode">整段 GIF / 录像</button><button id="picturesMode">全部观察图</button></div>
+<div id="timeline"><div class="bar"><h2 id="frameTitle">相机快照</h2><output id="frameLabel"></output></div>
 <div id="cameras" class="gallery"></div>
-<div class="controls"><button id="prev" aria-label="上一帧">◀</button><button id="play">播放</button><button id="next" aria-label="下一帧">▶</button>
-<input type="range" id="seek" min="0" value="0" aria-label="快照进度"><label>帧/秒 <input type="number" id="fps" min="1" max="25"></label></div></section>
-<section id="mediaPanel"><div class="bar"><h2>GIF 与录像</h2><select id="clip" aria-label="选择媒体"></select><a id="download" download>下载</a></div><div id="screen"></div></section>
-<section id="cellPanel"><div class="bar"><h2>Cell 审查</h2><select id="cell" aria-label="选择 cell"></select></div><div id="detail"></div></section>
-<section id="picturePanel"><h2>Agent 观察图</h2><div class="gallery" id="pictures"></div></section>
-</main><script src="episode.js"></script><script src="viewer.js"></script></html>
+<div class="controls" id="transport"><button id="prev" aria-label="上一帧">◀</button><button id="play">播放</button><button id="next" aria-label="下一帧">▶</button>
+<input type="range" id="seek" min="0" value="0" aria-label="快照进度"><label>帧/秒 <input type="number" id="fps" min="1" max="25"></label></div>
+<div id="cellLooks"><h3 id="lookTitle"></h3><div class="gallery" id="lookImages"></div></div></div>
+<div id="mediaPanel" hidden><div class="bar"><h2>整段回放</h2><select id="clip" aria-label="选择媒体"></select><a id="download" download>下载</a></div><div id="screen"></div></div>
+<div id="picturePanel" hidden><h2>Agent 观察图</h2><div class="gallery" id="pictures"></div></div></aside>
+</div></main><script src="episode.js"></script><script src="viewer.js"></script></html>

@@ -1,4 +1,6 @@
 """Build an offline trajectory review from saved robot episodes."""
+from collections import Counter
+
 import argparse
 import json
 import re
@@ -67,13 +69,35 @@ def pyr_cells(work, asset):
     return sorted(cells, key=lambda c: c["n"])
 
 
-def hexa_cells(root):
+def hexa_turn_pictures(root, pictures):
+    """Associate recorded look images with the assistant turn that produced them."""
+    found = {}
+    turn = 0
+    for message in read(root / "transcript.json", []):
+        if message.get("role") == "assistant":
+            turn += 1
+        content = message.get("content")
+        if turn and message.get("role") == "user" and isinstance(content, list):
+            for block in content:
+                if not isinstance(block, dict) or block.get("type") != "picture":
+                    continue
+                name = Path(block.get("file") or "").name
+                if name in pictures:
+                    found.setdefault(turn, []).append(pictures[name])
+    return found
+
+
+def hexa_cells(root, pictures):
     replies = {e["turn"]: e for e in lines(root / "events.jsonl") if e.get("kind") == "reply"}
     cells = []
-    for c in lines(root / "cells.jsonl"):
+    records = list(lines(root / "cells.jsonl"))
+    counts = Counter(c.get("turn") for c in records)
+    looks = hexa_turn_pictures(root, pictures)
+    for c in records:
         n = c["cell"]
         cells.append(dict(n=n, role="python", frame=n, steps=c["step_after"] - c["step_before"],
                           code=c.get("code"), output=c.get("output"), error=c.get("error"),
+                          pictures=looks.get(c.get("turn"), []) if counts[c.get("turn")] == 1 else [],
                           calls=c.get("calls"), reasoning=replies.get(c.get("turn"), {}).get("reasoning"),
                           state={"step_before": c["step_before"], "step_after": c["step_after"]}))
     return cells
@@ -113,7 +137,6 @@ def build(root, site, gifs, fps):
     pictures = {}
     if (root / "cells.jsonl").is_file():
         kind = "HexaShell"
-        cells = hexa_cells(root)
         for p in sorted((root / "frames").glob("*")):
             match = re.fullmatch(r"cell(\d+)_(.+)", p.stem)
             if match and p.suffix.lower() in IMAGES:
@@ -121,6 +144,7 @@ def build(root, site, gifs, fps):
         for p in sorted((root / "pictures").glob("*")):
             if p.suffix.lower() in IMAGES:
                 pictures[p.name] = asset(p)
+        cells = hexa_cells(root, pictures)
     elif sim.is_dir():
         kind = "PyRUA"
         cells = pyr_cells(work, asset)
