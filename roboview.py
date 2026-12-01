@@ -219,10 +219,33 @@ def build(root, site, gifs, fps):
     (site / "episode.js").write_text("window.episode = " + json.dumps(data, ensure_ascii=True) + ";\n")
 
 
+def build_batch(root, site, gifs, fps):
+    entries = []
+    for folder in sorted(root.iterdir()):
+        if not folder.is_dir():
+            continue
+        supported = ((folder / "workspace/simulator").is_dir() or (folder / "cells.jsonl").is_file()
+                     or any(p.is_file() and p.suffix.lower() in {".gif", ".mp4", ".webm"}
+                            for p in folder.iterdir()))
+        if not supported:
+            continue
+        path = f"cases/{len(entries) + 1}/"
+        case_site = site / path
+        case_site.mkdir(parents=True)
+        build(folder, case_site, gifs, fps)
+        entries.append(dict(id=folder.name, path=path))
+    if not entries:
+        raise ValueError(f"No episode directories found in {root}")
+    for p in WEB.iterdir():
+        shutil.copyfile(p, site / p.name)
+    (site / "episode.js").write_text("window.batchCases = " + json.dumps(entries) + ";\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("episode", type=Path)
     parser.add_argument("output", type=Path, help="new directory for the portable review")
+    parser.add_argument("--batch", action="store_true", help="review the immediate episode directories together")
     parser.add_argument("--gif", action="store_true", help="also encode each camera as a looping GIF using FFmpeg")
     parser.add_argument("--fps", type=int, default=4, choices=range(1, 26), metavar="1..25")
     args = parser.parse_args()
@@ -235,7 +258,10 @@ def main():
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         site = Path(tmp) / "site"
         site.mkdir()
-        build(root, site, args.gif, args.fps)
+        if args.batch:
+            build_batch(root, site, args.gif, args.fps)
+        else:
+            build(root, site, args.gif, args.fps)
         site.rename(out)
     print(out / "index.html")
 

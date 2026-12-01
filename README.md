@@ -14,6 +14,17 @@ python3 roboview.py /path/to/episode /path/to/new-review --gif --fps 4
 
 Open `new-review/index.html` directly or serve that directory with `python3 -m http.server 8000 --directory /path/to/new-review --bind 127.0.0.1`. Copy the entire directory to move the review. Omit `--gif` to use snapshot playback and any existing GIF or video.
 
+## Review a batch
+
+Pass a directory whose immediate subdirectories contain episodes. Open the resulting
+index and use the task selector to switch cases. Only the selected episode loads.
+A link such as `index.html?case=OpenDrawer-s1#cell=52` opens a specific cell.
+The case ID is the episode directory name.
+
+```sh
+python3 roboview.py /path/to/batch /path/to/new-batch-review --batch --gif
+```
+
 ## Supported artifacts
 
 | Source | Expected episode layout | Review features |

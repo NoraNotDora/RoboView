@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RoboView</title><link rel="stylesheet" href="style.css">
-<header><strong>RoboView</strong><span id="meta"></span></header>
+<header><strong>RoboView</strong><label id="casePicker" hidden>任务 <select id="caseSelect"></select></label><span id="meta"></span></header>
 <main><h1 id="title"></h1><p id="instruction"></p>
 <div id="workspace">
 <section id="cellPanel"><div class="bar"><h2>执行轨迹</h2><span id="cellCount"></span></div>
@@ -16,4 +16,4 @@
 <div id="cellLooks"><h3 id="lookTitle"></h3><div class="gallery" id="lookImages"></div></div></div>
 <div id="mediaPanel" hidden><div class="bar"><h2>整段回放</h2><select id="clip" aria-label="选择媒体"></select><a id="download" download>下载</a></div><div id="screen"></div><div class="controls"><button id="clipPause" hidden>暂停</button><output id="clipPosition"></output></div></div>
 <div id="picturePanel" hidden><h2>Agent 观察图</h2><div class="gallery" id="pictures"></div></div></aside>
-</div></main><script src="episode.js"></script><script src="viewer.js"></script></html>
+</div></main><script src="episode.js"></script><script src="start.js"></script></html>
